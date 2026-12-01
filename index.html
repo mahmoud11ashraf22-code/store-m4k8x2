@@ -43,7 +43,7 @@ footer{text-align:center;color:var(--mut);padding:26px 16px 40px;font-size:13px;
 <h2 id="shop">المنتجات</h2>
 <div class="chips" id="cats" style="padding:0 16px 12px;overflow:auto;flex-wrap:nowrap"></div>
 <div class="grid" id="grid"><div class="empty" style="grid-column:1/-1">بنحمّل المنتجات...</div></div>
-<footer><span id="fb"></span> · <a id="wa" href="#">تواصل واتساب</a><div style="margin-top:6px" id="pay"></div></footer>
+<footer><a href="track.html" style="font-weight:700">📦 تتبع طلبك</a> · <span id="fb"></span> · <a id="wa" href="#">تواصل واتساب</a><div style="margin-top:6px" id="pay"></div></footer>
 
 <div class="sheet" id="psheet"><div class="box" id="pbox"></div></div>
 <div class="sheet" id="csheet"><div class="box" id="cbox"></div></div>
@@ -111,16 +111,16 @@ function openCart(){
   if(!cart.length){$("cbox").innerHTML=`<button class="x" onclick="closeS()">✕</button><div class="empty">السلة فاضية</div>`;$("csheet").classList.add("on");return}
   $("cbox").innerHTML=`<button class="x" onclick="closeS()">✕</button><h3 style="margin:6px 0 10px">سلتك</h3>`+cart.map((c,i)=>{const p=P.find(x=>x.id===c.id);if(!p)return"";return `<div class="ci"><div class="ph">${ph(p)}</div><div style="flex:1"><div style="font-weight:700">${esc(p.name)}</div><div style="color:var(--mut);font-size:13px">${esc([c.size,c.color].filter(Boolean).join(" · "))}</div><div style="color:var(--accent);font-weight:800">${money(p.price)}</div></div><div class="qty"><button data-i="${i}" data-d="-1">−</button><b>${c.qty}</b><button data-i="${i}" data-d="1">+</button></div></div>`}).join("")+
   `<div class="sum"><div><span>المجموع</span><span>${money(t.sub)}</span></div><div><span>الشحن</span><span>${money(t.ship)}</span></div><div class="t"><span>الإجمالي</span><span>${money(t.total)}</span></div></div>
-  <form id="f"><label>الاسم</label><input name="n" required minlength="2" maxlength="80" autocomplete="name"><label>رقم الموبايل</label><input name="ph" type="tel" required inputmode="tel" autocomplete="tel"><label>المحافظة / المدينة</label><input name="c" maxlength="60"><label>العنوان بالتفصيل</label><textarea name="a" rows="2" required minlength="5" maxlength="300"></textarea><label>ملاحظات (اختياري)</label><input name="no" maxlength="500">
+  <form id="f"><label>الاسم</label><input name="n" required minlength="2" maxlength="80" autocomplete="name"><label>رقم الموبايل (هنكلمك عليه لما الطلب يوصل)</label><input name="ph" type="tel" required inputmode="tel" autocomplete="tel"><label>المحافظة / المدينة</label><input name="c" maxlength="60"><label>العنوان بالتفصيل</label><textarea name="a" rows="2" required minlength="5" maxlength="300"></textarea><label>ملاحظات (اختياري)</label><input name="no" maxlength="500">
   <p style="color:var(--mut);font-size:13px">${esc(S.payment_note)}</p><button class="btn" id="sub">تأكيد الطلب</button></form>`;
   $("cbox").querySelectorAll(".qty button").forEach(b=>b.onclick=()=>{const c=cart[+b.dataset.i];c.qty+=+b.dataset.d;if(c.qty<1)cart.splice(+b.dataset.i,1);if(c.qty>20)c.qty=20;saveCart();openCart()});
   $("f").onsubmit=async e=>{e.preventDefault();const f=e.target;$("sub").disabled=true;$("sub").textContent="بنبعت الطلب...";
     const {data,error}=await sb.rpc("place_order",{p_name:f.n.value,p_phone:f.ph.value,p_address:f.a.value,p_city:f.c.value,p_notes:f.no.value,p_items:cart.map(c=>({id:c.id,qty:c.qty,size:c.size,color:c.color}))});
     if(error){$("sub").disabled=false;$("sub").textContent="تأكيد الطلب";toast(/out of stock/.test(error.message)?"للأسف كمية منتج خلصت، عدّل السلة":"حصلت مشكلة، راجع البيانات وجرّب تاني");return}
     const items=cart.map(c=>{const p=P.find(x=>x.id===c.id);return `${p.name} (${[c.size,c.color].filter(Boolean).join(" ")}) ×${c.qty}`}).join("، ");
-    cart=[];saveCart();
+    localStorage.setItem("trackPhone",f.ph.value);cart=[];saveCart();
     const msg=encodeURIComponent(`مرحبا، أنا ${f.n.value}. عملت طلب رقم ${data}: ${items}`);
-    $("cbox").innerHTML=`<div class="ok"><div style="font-size:50px">✅</div><h3>تم استلام طلبك</h3><div>رقم الطلب</div><div class="n">#${data}</div><p style="color:var(--mut)">هنتواصل معاك على رقمك لتأكيد الطلب.</p><a class="btn" style="display:block;text-decoration:none" href="https://wa.me/${(S.whatsapp||"").replace(/\D/g,"")}?text=${msg}">تواصل واتساب</a><button class="btn sec" style="margin-top:10px" onclick="closeS()">إغلاق</button></div>`}
+    $("cbox").innerHTML=`<div class="ok"><div style="font-size:50px">✅</div><h3>تم استلام طلبك</h3><div>رقم الطلب</div><div class="n">#${data}</div><p style="color:var(--mut)">هنتواصل معاك على رقمك لتأكيد الطلب. تقدر تتابع حالته في أي وقت.</p><a class="btn sec" style="display:block;text-decoration:none;margin-bottom:10px" href="track.html?o=${data}">📦 تتبّع طلبك</a><a class="btn" style="display:block;text-decoration:none" href="https://wa.me/${(S.whatsapp||"").replace(/\D/g,"")}?text=${msg}">تواصل واتساب</a><button class="btn sec" style="margin-top:10px" onclick="closeS()">إغلاق</button></div>`}
   $("csheet").classList.add("on");
 }
 applySettings();load();
