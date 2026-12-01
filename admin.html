@@ -35,7 +35,7 @@
 const sb=supabase.createClient(SHOP.url,SHOP.key);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const ST={new:"جديد",confirmed:"مؤكد",shipped:"اتشحن",delivered:"اتسلم",cancelled:"ملغي"};
+const ST={new:"جديد",confirmed:"جاري التجهيز",shipped:"تم الشحن",delivered:"تم التسليم",cancelled:"ملغي"};
 let O=[],P=[],S={},tab="o",flt="all",known=new Set(),first=true,editing=null;
 const money=n=>Number(n).toLocaleString("ar-EG")+" "+(S.currency||"");
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200)}
