@@ -6,7 +6,7 @@
 <style>
 .ann{background:var(--accent);text-align:center;padding:8px;font-size:14px;font-weight:700}
 header{position:sticky;top:0;z-index:20;background:rgba(11,11,13,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
-.logo{font-size:22px;font-weight:900;letter-spacing:.5px}
+.logo{display:flex;align-items:center;font-size:22px;font-weight:900;letter-spacing:.5px}
 .cartbtn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;position:relative;font-weight:700}
 .cartbtn b{background:var(--accent);color:#fff;border-radius:99px;font-size:12px;padding:1px 7px;margin-inline-start:6px}
 .hero{padding:44px 20px 30px;text-align:center;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent) 35%,transparent),transparent 70%)}
@@ -16,7 +16,7 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,11,13,.92);backdrop-f
 h2{padding:0 16px;margin:24px 0 12px;font-size:20px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px 30px}
 @media(min-width:700px){.grid{grid-template-columns:repeat(4,1fr);max-width:1100px;margin:auto}}
-.p{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:start;padding:0;display:block;width:100%}
+.p{align-self:start;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:start;padding:0;display:block;width:100%}
 .ph{aspect-ratio:4/5;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 45%,#1b1b20),#1b1b20);display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:900;color:rgba(255,255,255,.85);overflow:hidden}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .pi{padding:10px 12px 12px}.pn{font-weight:700;font-size:15px}.pr{margin-top:4px;font-weight:800;color:var(--accent)}.pr s{color:var(--mut);font-weight:400;margin-inline-start:6px;font-size:13px}
@@ -41,6 +41,7 @@ footer{text-align:center;color:var(--mut);padding:26px 16px 40px;font-size:13px;
 <header><div class="logo" id="brand">...</div><button class="cartbtn" id="cartbtn">🛒 السلة<b id="cnt">0</b></button></header>
 <section class="hero"><h1 id="heroT"></h1><p id="tag"></p><a href="#shop">تسوّق دلوقتي</a></section>
 <h2 id="shop">المنتجات</h2>
+<div class="chips" id="cats" style="padding:0 16px 12px;overflow:auto;flex-wrap:nowrap"></div>
 <div class="grid" id="grid"><div class="empty" style="grid-column:1/-1">بنحمّل المنتجات...</div></div>
 <footer><span id="fb"></span> · <a id="wa" href="#">تواصل واتساب</a><div style="margin-top:6px" id="pay"></div></footer>
 
@@ -54,17 +55,18 @@ const sb=supabase.createClient(SHOP.url,SHOP.key);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let S={brand_name:"المتجر",tagline:"",whatsapp:"",shipping_fee:"0",currency:"ج.م",payment_note:"",accent:"#e11d48",announcement:""};
-let P=[],cart=JSON.parse(localStorage.getItem("cart")||"[]");
+let cat="",P=[],cart=JSON.parse(localStorage.getItem("cart")||"[]");
 const money=n=>Number(n).toLocaleString("ar-EG")+" "+S.currency;
 function toast(t){const d=document.createElement("div");d.className="toast";d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2200)}
 function applySettings(){
   document.documentElement.style.setProperty("--accent",S.accent||"#e11d48");
-  document.title=S.brand_name;$("brand").textContent=S.brand_name;$("heroT").textContent=S.brand_name;$("tag").textContent=S.tagline;$("fb").textContent="© "+S.brand_name;
+  document.title=S.brand_name;$("brand").innerHTML=(S.logo_url?`<img src="${esc(S.logo_url)}" alt="" style="height:34px;vertical-align:middle;border-radius:8px;margin-inline-end:8px">`:"")+esc(S.brand_name);$("heroT").textContent=S.brand_name;$("tag").textContent=S.tagline;$("fb").textContent="© "+S.brand_name;
   $("pay").textContent=S.payment_note;
   const a=$("ann");if(S.announcement){a.hidden=false;a.textContent=S.announcement}else a.hidden=true;
   $("wa").href="https://wa.me/"+(S.whatsapp||"").replace(/\D/g,"");
 }
 function ph(p){return p.image_url?`<img src="${esc(p.image_url)}" alt="${esc(p.name)}" loading="lazy">`:esc([...p.name][0]||"•")}
+function out(p){return p.stock!==null&&p.stock!==undefined&&p.stock<=0}
 function csv(s){return (s||"").split(",").map(x=>x.trim()).filter(Boolean)}
 async function load(){
   const c=localStorage.getItem("settings");if(c){try{Object.assign(S,JSON.parse(c));applySettings()}catch{}}
@@ -74,7 +76,11 @@ async function load(){
   P=p.data;render();updCart();
 }
 function render(){
-  $("grid").innerHTML=P.length?P.map(p=>`<button class="p" data-id="${p.id}"><div class="ph">${ph(p)}</div><div class="pi"><div class="pn">${esc(p.name)}</div><div class="pr">${money(p.price)}${p.old_price?`<s>${money(p.old_price)}</s>`:""}</div></div></button>`).join(""):'<div class="empty" style="grid-column:1/-1">مفيش منتجات دلوقتي.</div>';
+  const cs=[...new Set(P.map(p=>p.category).filter(Boolean))];
+  $("cats").innerHTML=cs.length?["",...cs].map(c=>`<button class="chip ${c===cat?"on":""}" data-c="${esc(c)}" style="white-space:nowrap">${c||"الكل"}</button>`).join(""):"";
+  $("cats").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cat=b.dataset.c;render()});
+  const L=P.filter(p=>!cat||p.category===cat);
+  $("grid").innerHTML=L.length?L.map(p=>`<button class="p" data-id="${p.id}"><div class="ph">${ph(p)}</div><div class="pi"><div class="pn">${esc(p.name)}</div><div class="pr">${money(p.price)}${p.old_price?`<s>${money(p.old_price)}</s>`:""}</div>${out(p)?'<div style="color:var(--mut);font-size:13px">نفدت الكمية</div>':""}</div></button>`).join(""):'<div class="empty" style="grid-column:1/-1">مفيش منتجات دلوقتي.</div>';
   document.querySelectorAll(".p").forEach(b=>b.onclick=()=>openP(+b.dataset.id));
 }
 let sel={};
@@ -86,11 +92,11 @@ function openP(id){
   ${sizes.length?`<label>المقاس</label><div class="chips" id="sz">${sizes.map((s,i)=>`<button class="chip ${i?"":"on"}" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>`:""}
   ${cols.length?`<label>اللون</label><div class="chips" id="cl">${cols.map((s,i)=>`<button class="chip ${i?"":"on"}" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>`:""}
   <label>الكمية</label><div class="qty"><button id="m">−</button><b id="q">1</b><button id="pl">+</button></div>
-  <button class="btn" id="add" style="margin-top:18px">أضف للسلة</button>`;
+  <button class="btn" id="add" style="margin-top:18px" ${out(p)?"disabled":""}>${out(p)?"نفدت الكمية":"أضف للسلة"}</button>`;
   const grp=(id,k)=>{const g=$(id);if(!g)return;g.onclick=e=>{const b=e.target.closest(".chip");if(!b)return;g.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");sel[k]=b.dataset.v}};
   grp("sz","size");grp("cl","color");
   $("m").onclick=()=>{sel.qty=Math.max(1,sel.qty-1);$("q").textContent=sel.qty};
-  $("pl").onclick=()=>{sel.qty=Math.min(20,sel.qty+1);$("q").textContent=sel.qty};
+  $("pl").onclick=()=>{sel.qty=Math.min(p.stock??20,20,sel.qty+1);$("q").textContent=sel.qty};
   $("add").onclick=()=>{const k=cart.find(c=>c.id===id&&c.size===sel.size&&c.color===sel.color);if(k)k.qty=Math.min(20,k.qty+sel.qty);else cart.push({...sel});saveCart();closeS();toast("اتضاف للسلة ✓")};
   $("psheet").classList.add("on");
 }
@@ -110,7 +116,7 @@ function openCart(){
   $("cbox").querySelectorAll(".qty button").forEach(b=>b.onclick=()=>{const c=cart[+b.dataset.i];c.qty+=+b.dataset.d;if(c.qty<1)cart.splice(+b.dataset.i,1);if(c.qty>20)c.qty=20;saveCart();openCart()});
   $("f").onsubmit=async e=>{e.preventDefault();const f=e.target;$("sub").disabled=true;$("sub").textContent="بنبعت الطلب...";
     const {data,error}=await sb.rpc("place_order",{p_name:f.n.value,p_phone:f.ph.value,p_address:f.a.value,p_city:f.c.value,p_notes:f.no.value,p_items:cart.map(c=>({id:c.id,qty:c.qty,size:c.size,color:c.color}))});
-    if(error){$("sub").disabled=false;$("sub").textContent="تأكيد الطلب";toast("حصلت مشكلة، راجع البيانات وجرّب تاني");return}
+    if(error){$("sub").disabled=false;$("sub").textContent="تأكيد الطلب";toast(/out of stock/.test(error.message)?"للأسف كمية منتج خلصت، عدّل السلة":"حصلت مشكلة، راجع البيانات وجرّب تاني");return}
     const items=cart.map(c=>{const p=P.find(x=>x.id===c.id);return `${p.name} (${[c.size,c.color].filter(Boolean).join(" ")}) ×${c.qty}`}).join("، ");
     cart=[];saveCart();
     const msg=encodeURIComponent(`مرحبا، أنا ${f.n.value}. عملت طلب رقم ${data}: ${items}`);
