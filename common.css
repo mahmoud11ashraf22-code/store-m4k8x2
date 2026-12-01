@@ -13,3 +13,4 @@ input,select,textarea{width:100%;background:#101013;border:1px solid var(--line)
 input:focus,select:focus,textarea:focus{border-color:var(--accent)}
 label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:12px;font-weight:700;z-index:99;max-width:90vw}
+input[type=color]{height:46px;padding:4px}
