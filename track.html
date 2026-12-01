@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تتبع الطلب</title><link rel="stylesheet" href="common.css">
+<style>
+.w{max-width:480px;margin:auto;padding:18px 16px 40px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:14px}
+.steps{margin:6px 0}.s{display:flex;gap:12px;align-items:flex-start;position:relative;padding-bottom:18px}
+.s:last-child{padding-bottom:0}
+.s:not(:last-child)::before{content:"";position:absolute;inset-inline-start:13px;top:28px;bottom:0;width:2px;background:var(--line)}
+.s.done:not(:last-child)::before{background:var(--accent)}
+.dot{width:28px;height:28px;border-radius:50%;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:14px;flex:none}
+.s.done .dot{background:var(--accent);color:#fff}.s.cur .dot{box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 30%,transparent)}
+.s b{display:block}.s span{color:var(--mut);font-size:13px}.s:not(.done) b{color:var(--mut)}
+.it{display:flex;justify-content:space-between;padding:4px 0;color:var(--mut);font-size:14px}
+</style></head><body><div class="w">
+<h2 id="bn" style="margin:0 0 4px">تتبع طلبك</h2><div class="muted" style="color:var(--mut)">اكتب رقم الطلب ورقم موبايلك</div>
+<form class="c" id="f"><label>رقم الطلب</label><input id="no" inputmode="numeric" required><label>رقم الموبايل اللي طلبت بيه</label><input id="ph" type="tel" required><button class="btn" style="margin-top:14px">تتبّع</button><p id="err" style="color:#f87171;margin:8px 0 0"></p></form>
+<div id="res"></div>
+<p style="text-align:center;margin-top:20px"><a href="index.html" style="color:var(--mut)">العودة للمتجر</a></p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script>
+<script>
+const sb=supabase.createClient(SHOP.url,SHOP.key);const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let S={},cur=null,timer=null;
+const STEPS=[["new","تم الطلب","استلمنا طلبك"],["confirmed","جاري التجهيز","بنجهّز طلبك"],["shipped","تم الشحن","الطلب في الطريق ليك"],["delivered","تم التسليم","استلمت طلبك، بالهنا"]];
+const money=n=>Number(n).toLocaleString("ar-EG")+" "+(S.currency||"");
+const fmt=d=>new Date(d).toLocaleString("ar-EG",{dateStyle:"medium",timeStyle:"short"});
+(async()=>{const s=await sb.from("settings").select("key,value");(s.data||[]).forEach(r=>S[r.key]=r.value);
+  document.documentElement.style.setProperty("--accent",S.accent||"#e11d48");$("bn").textContent="تتبع طلبك · "+(S.brand_name||"");document.title="تتبع الطلب · "+(S.brand_name||"");
+  const q=new URLSearchParams(location.search);const o=q.get("o")||"",p=localStorage.getItem("trackPhone")||"";
+  $("no").value=o;$("ph").value=p;if(o&&p)go();})();
+$("f").onsubmit=e=>{e.preventDefault();go()};
+async function go(){
+  $("err").textContent="";const no=parseInt($("no").value.replace(/\D/g,"").replace(/^$/,"0"),10),ph=$("ph").value;
+  const {data,error}=await sb.rpc("track_order",{p_no:no,p_phone:ph});
+  if(error||!data){$("res").innerHTML="";$("err").textContent="مفيش طلب بالبيانات دي. راجع رقم الطلب والموبايل.";clearInterval(timer);return}
+  localStorage.setItem("trackPhone",ph);cur=[no,ph];draw(data);clearInterval(timer);timer=setInterval(async()=>{const r=await sb.rpc("track_order",{p_no:cur[0],p_phone:cur[1]});if(r.data)draw(r.data)},15000);
+}
+function draw(o){
+  if(o.status==="cancelled"){$("res").innerHTML=`<div class="c"><h3 style="margin:0">طلب #${o.order_no}</h3><p style="color:#f87171">الطلب ده اتلغى. لو ده غلط كلمنا.</p></div>${contact()}`;return}
+  const idx=STEPS.findIndex(s=>s[0]===o.status);const at={};(o.log||[]).forEach(l=>at[l.s]=l.at);
+  $("res").innerHTML=`<div class="c"><div style="display:flex;justify-content:space-between"><h3 style="margin:0">طلب #${o.order_no}</h3><span style="color:var(--mut);font-size:13px">${fmt(o.created_at)}</span></div>
+  <div class="steps" style="margin-top:16px">${STEPS.map((s,i)=>`<div class="s ${i<=idx?"done":""} ${i===idx?"cur":""}"><div class="dot">${i<=idx?"✓":i+1}</div><div><b>${s[1]}</b><span>${at[s[0]]?fmt(at[s[0]]):(i===idx?s[2]:"")}</span></div></div>`).join("")}</div></div>
+  <div class="c">${(o.items||[]).map(i=>`<div class="it"><span>${esc(i.name)} ${esc([i.size,i.color].filter(Boolean).join(" · "))} ×${Number(i.qty)}</span><span>${money(i.price*i.qty)}</span></div>`).join("")}
+  <div class="it"><span>الشحن</span><span>${money(o.shipping)}</span></div><div class="it" style="color:var(--tx);font-weight:800"><span>الإجمالي</span><span>${money(o.total)}</span></div></div>${contact()}
+  <p style="text-align:center;color:var(--mut);font-size:12px">بتتحدث تلقائي</p>`;
+}
+function contact(){const w=(S.whatsapp||"").replace(/\D/g,"");return w?`<a class="btn sec" style="display:block;text-align:center;text-decoration:none;margin-top:14px" href="https://wa.me/${w}">تواصل معانا واتساب</a>`:""}
+</script></body></html>
